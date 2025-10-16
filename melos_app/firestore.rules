@@ -1,0 +1,195 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ========== USER PROFILES ==========
+    // Users can read all user profiles but only write their own
+    match /users/{userId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == userId;
+      
+      // Validate user data on write
+      allow create, update: if request.auth != null 
+        && request.auth.uid == userId
+        && validateUserData(request.resource.data);
+    }
+    
+    // ========== MUSIC PROFILES ==========
+    // Music profiles follow same pattern as users
+    match /musicProfiles/{userId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == userId;
+      
+      // Validate music profile data
+      allow create, update: if request.auth != null 
+        && request.auth.uid == userId
+        && validateMusicProfileData(request.resource.data);
+    }
+    
+    // ========== COMMUNITIES ==========
+    // Communities are readable by all authenticated users
+    // Can be created by any authenticated user
+    // Can be updated by creator or members (for joining/leaving)
+    match /communities/{communityId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null 
+        && validateCommunityData(request.resource.data)
+        && request.auth.uid == request.resource.data.creatorId;
+      
+      // Allow updates for joining/leaving (member management)
+      allow update: if request.auth != null 
+        && (request.auth.uid == resource.data.creatorId 
+            || isValidMembershipUpdate(request.resource.data, resource.data));
+    }
+    
+    // ========== COMMUNITY POSTS ==========
+    // Posts can be read by all authenticated users
+    // Posts can only be created by community members
+    match /communities/{communityId}/posts/{postId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null 
+        && validatePostData(request.resource.data)
+        && request.auth.uid == request.resource.data.authorId
+        && isUserMemberOfCommunity(request.auth.uid, communityId);
+      
+      // Posts cannot be updated or deleted (immutable)
+      allow update, delete: if false;
+    }
+    
+    // ========== CONVERSATIONS ==========
+    // Conversations are only accessible to participants
+    match /conversations/{conversationId} {
+      allow read, write: if request.auth != null 
+        && request.auth.uid in resource.data.participantIds;
+      
+      allow create: if request.auth != null 
+        && validateConversationData(request.resource.data)
+        && request.auth.uid in request.resource.data.participantIds;
+      
+      allow update: if request.auth != null 
+        && request.auth.uid in resource.data.participantIds
+        && validateConversationUpdate(request.resource.data, resource.data);
+    }
+    
+    // ========== MESSAGES ==========
+    // Messages are only accessible to conversation participants
+    match /conversations/{conversationId}/messages/{messageId} {
+      allow read: if request.auth != null 
+        && request.auth.uid in getConversationParticipants(conversationId);
+      
+      allow create: if request.auth != null 
+        && validateMessageData(request.resource.data)
+        && request.auth.uid == request.resource.data.senderId
+        && request.auth.uid in getConversationParticipants(conversationId);
+      
+      // Messages cannot be updated or deleted (immutable)
+      allow update, delete: if false;
+    }
+    
+    // ========== VALIDATION FUNCTIONS ==========
+    
+    // Validate user data
+    function validateUserData(data) {
+      return data.keys().hasAll(['email', 'displayName', 'bio', 'profilePhotoUrl', 
+                                'city', 'latitude', 'longitude', 'genres', 
+                                'spotifyConnected', 'showOnMap', 'createdAt', 'lastActive'])
+        && data.email is string && data.email.size() > 0
+        && data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 50
+        && data.bio is string && data.bio.size() <= 500
+        && data.profilePhotoUrl is string
+        && data.city is string && data.city.size() > 0 && data.city.size() <= 100
+        && data.latitude is number && data.latitude >= -90 && data.latitude <= 90
+        && data.longitude is number && data.longitude >= -180 && data.longitude <= 180
+        && data.genres is list && data.genres.size() == 3
+        && data.spotifyConnected is bool
+        && data.showOnMap is bool
+        && data.createdAt is timestamp
+        && data.lastActive is timestamp;
+    }
+    
+    // Validate music profile data
+    function validateMusicProfileData(data) {
+      return data.keys().hasAll(['topArtists', 'recentTracks', 'lastUpdated'])
+        && data.topArtists is list && data.topArtists.size() <= 10
+        && data.recentTracks is list && data.recentTracks.size() <= 10
+        && data.lastUpdated is timestamp;
+    }
+    
+    // Validate community data
+    function validateCommunityData(data) {
+      return data.keys().hasAll(['name', 'description', 'genres', 'city', 
+                                'creatorId', 'memberIds', 'memberCount', 'createdAt'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 50
+        && data.description is string && data.description.size() > 0 && data.description.size() <= 300
+        && data.genres is list && data.genres.size() == 2
+        && data.city is string && data.city.size() > 0 && data.city.size() <= 100
+        && data.creatorId is string && data.creatorId.size() > 0
+        && data.memberIds is list
+        && data.memberCount is number && data.memberCount >= 0
+        && data.createdAt is timestamp;
+    }
+    
+    // Validate post data
+    function validatePostData(data) {
+      return data.keys().hasAll(['authorId', 'authorName', 'text', 'timestamp'])
+        && data.authorId is string && data.authorId.size() > 0
+        && data.authorName is string && data.authorName.size() > 0
+        && data.text is string && data.text.size() > 0 && data.text.size() <= 300
+        && data.timestamp is timestamp;
+    }
+    
+    // Validate conversation data
+    function validateConversationData(data) {
+      return data.keys().hasAll(['participantIds', 'participantNames', 'lastMessage', 
+                                'lastMessageTime', 'lastReadTimes'])
+        && data.participantIds is list && data.participantIds.size() == 2
+        && data.participantNames is list && data.participantNames.size() == 2
+        && data.lastMessage is string && data.lastMessage.size() <= 500
+        && data.lastMessageTime is timestamp
+        && data.lastReadTimes is map;
+    }
+    
+    // Validate conversation update (only allow lastMessage, lastMessageTime, lastReadTimes updates)
+    function validateConversationUpdate(newData, oldData) {
+      return newData.participantIds == oldData.participantIds
+        && newData.participantNames == oldData.participantNames
+        && (newData.lastMessage != oldData.lastMessage 
+            || newData.lastMessageTime != oldData.lastMessageTime
+            || newData.lastReadTimes != oldData.lastReadTimes);
+    }
+    
+    // Validate message data
+    function validateMessageData(data) {
+      return data.keys().hasAll(['conversationId', 'senderId', 'text', 'timestamp', 'isRead'])
+        && data.conversationId is string && data.conversationId.size() > 0
+        && data.senderId is string && data.senderId.size() > 0
+        && data.text is string && data.text.size() > 0 && data.text.size() <= 500
+        && data.timestamp is timestamp
+        && data.isRead is bool;
+    }
+    
+    // Check if user is member of community
+    function isUserMemberOfCommunity(userId, communityId) {
+      return userId in get(/databases/$(database)/documents/communities/$(communityId)).data.memberIds;
+    }
+    
+    // Get conversation participants
+    function getConversationParticipants(conversationId) {
+      return get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
+    }
+    
+    // Validate membership update (joining/leaving community)
+    function isValidMembershipUpdate(newData, oldData) {
+      let memberDiff = newData.memberIds.toSet().difference(oldData.memberIds.toSet());
+      let memberRemoved = oldData.memberIds.toSet().difference(newData.memberIds.toSet());
+      
+      // Only allow adding or removing one member at a time
+      return (memberDiff.size() == 1 && memberRemoved.size() == 0 && 
+              newData.memberCount == oldData.memberCount + 1 &&
+              request.auth.uid in memberDiff) // User can only add themselves
+        || (memberRemoved.size() == 1 && memberDiff.size() == 0 && 
+            newData.memberCount == oldData.memberCount - 1 &&
+            request.auth.uid in memberRemoved); // User can only remove themselves
+    }
+  }
+}
