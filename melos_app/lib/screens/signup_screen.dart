@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../services/auth_service.dart';
@@ -48,15 +49,30 @@ class _SignupScreenState extends State<SignupScreen> {
       );
 
       if (user != null && mounted) {
+        // Show success message
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Account created successfully!'),
+            backgroundColor: AppConstants.successColor,
+          ),
+        );
+        
+        // Navigate to onboarding
         Navigator.of(context).pushReplacementNamed('/onboarding');
+      } else {
+        setState(() {
+          _errorMessage = 'Failed to create account. Please try again.';
+        });
       }
     } on FirebaseAuthException catch (e) {
+      debugPrint('Firebase Auth Error: ${e.code} - ${e.message}');
       setState(() {
         _errorMessage = _getErrorMessage(e.code);
       });
     } catch (e) {
+      debugPrint('General Error during signup: $e');
       setState(() {
-        _errorMessage = AppConstants.errorGeneral;
+        _errorMessage = 'Something went wrong. Please try again. Error: ${e.toString()}';
       });
     } finally {
       if (mounted) {

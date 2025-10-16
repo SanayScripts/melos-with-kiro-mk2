@@ -26,6 +26,13 @@ class SpotifyService {
   Future<String> initiateOAuth() async {
     return await ErrorHandler.withRetryAndTimeout(
       () async {
+        // Check if we're in demo mode
+        if (AppConstants.spotifyClientId == 'demo_spotify_client_id') {
+          // Demo mode - simulate successful auth and return demo data
+          await _storeDemoTokens();
+          return 'demo://spotify-connected';
+        }
+        
         // Generate PKCE code verifier and challenge
         final codeVerifier = _generateCodeVerifier();
         final codeChallenge = _generateCodeChallenge(codeVerifier);
@@ -409,5 +416,94 @@ class SpotifyService {
   Future<Map<String, dynamic>> _getUserProfile(String accessToken) async {
     final response = await _makeAuthenticatedRequest('$_baseUrl/me', accessToken);
     return jsonDecode(response.body);
+  }
+
+  /// Demo mode methods for testing without real Spotify credentials
+  
+  /// Store demo tokens for testing
+  Future<void> _storeDemoTokens() async {
+    await _secureStorage.write(key: _accessTokenKey, value: 'demo_access_token');
+    await _secureStorage.write(key: _refreshTokenKey, value: 'demo_refresh_token');
+    await _secureStorage.write(key: _userIdKey, value: 'demo_user_id');
+    
+    final expiryTime = DateTime.now().add(const Duration(hours: 1));
+    await _secureStorage.write(key: _tokenExpiryKey, value: expiryTime.toIso8601String());
+  }
+
+  /// Get demo top artists for testing
+  Future<List<SpotifyArtist>> getDemoTopArtists() async {
+    // Simulate API delay
+    await Future.delayed(const Duration(milliseconds: 500));
+    
+    return [
+      SpotifyArtist(
+        artistId: 'demo_artist_1',
+        artistName: 'Tame Impala',
+        artistImageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=150&h=150&fit=crop',
+      ),
+      SpotifyArtist(
+        artistId: 'demo_artist_2',
+        artistName: 'Flume',
+        artistImageUrl: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=150&h=150&fit=crop',
+      ),
+      SpotifyArtist(
+        artistId: 'demo_artist_3',
+        artistName: 'A.R. Rahman',
+        artistImageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=150&h=150&fit=crop',
+      ),
+      SpotifyArtist(
+        artistId: 'demo_artist_4',
+        artistName: 'Kendrick Lamar',
+        artistImageUrl: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=150&h=150&fit=crop',
+      ),
+    ];
+  }
+
+  /// Get demo recent tracks for testing
+  Future<List<SpotifyTrack>> getDemoRecentTracks() async {
+    // Simulate API delay
+    await Future.delayed(const Duration(milliseconds: 500));
+    
+    return [
+      SpotifyTrack(
+        trackId: 'demo_track_1',
+        trackName: 'The Less I Know The Better',
+        artistName: 'Tame Impala',
+        albumArt: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=150&h=150&fit=crop',
+        playedAt: DateTime.now().subtract(const Duration(hours: 1)),
+      ),
+      SpotifyTrack(
+        trackId: 'demo_track_2',
+        trackName: 'Never Be Like You',
+        artistName: 'Flume',
+        albumArt: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=150&h=150&fit=crop',
+        playedAt: DateTime.now().subtract(const Duration(hours: 2)),
+      ),
+      SpotifyTrack(
+        trackId: 'demo_track_3',
+        trackName: 'Jai Ho',
+        artistName: 'A.R. Rahman',
+        albumArt: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=150&h=150&fit=crop',
+        playedAt: DateTime.now().subtract(const Duration(hours: 3)),
+      ),
+    ];
+  }
+
+  /// Check if we're in demo mode
+  bool get isDemoMode => AppConstants.spotifyClientId == 'demo_spotify_client_id';
+
+  /// Enhanced methods that use demo data when in demo mode
+  Future<List<SpotifyArtist>> getTopArtistsEnhanced(String? accessToken, {int limit = 10}) async {
+    if (isDemoMode || accessToken == null || accessToken == 'demo_access_token') {
+      return getDemoTopArtists();
+    }
+    return getTopArtists(accessToken, limit: limit);
+  }
+
+  Future<List<SpotifyTrack>> getRecentTracksEnhanced(String? accessToken, {int limit = 10}) async {
+    if (isDemoMode || accessToken == null || accessToken == 'demo_access_token') {
+      return getDemoRecentTracks();
+    }
+    return getRecentTracks(accessToken, limit: limit);
   }
 }

@@ -30,21 +30,27 @@ class _SpotifyConnectionScreenState extends State<SpotifyConnectionScreen> {
     });
 
     try {
-      // For now, simulate Spotify connection
-      // In a real implementation, this would use the SpotifyService
-      await Future.delayed(const Duration(seconds: 2));
-      
-      if (mounted) {
-        // Show success message briefly
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Spotify connected successfully!'),
-            backgroundColor: AppConstants.successColor,
-          ),
-        );
+      // Check if we're in demo mode (no real Spotify credentials)
+      if (AppConstants.spotifyClientId == 'demo_spotify_client_id') {
+        // Demo mode - simulate successful connection
+        await Future.delayed(const Duration(seconds: 2));
         
-        // Wait a moment then proceed
-        await Future.delayed(const Duration(milliseconds: 500));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Spotify connected successfully! (Demo Mode)'),
+              backgroundColor: AppConstants.successColor,
+            ),
+          );
+          
+          await Future.delayed(const Duration(milliseconds: 500));
+          widget.onNext();
+        }
+      } else {
+        // Real Spotify integration
+        final authUrl = await _spotifyService.initiateOAuth();
+        // TODO: Launch web auth with the authUrl
+        // For now, just proceed to next step
         widget.onNext();
       }
     } catch (e) {

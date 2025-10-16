@@ -152,7 +152,7 @@ class AppConstants {
   // ==================== CONFIGURATION VALUES ====================
   
   /// API and service configuration
-  static const String spotifyClientId = 'your_spotify_client_id_here';
+  static const String spotifyClientId = 'demo_spotify_client_id'; // Demo mode - replace with real client ID
   static const String spotifyRedirectUri = 'com.example.melosapp://callback';
   static const List<String> spotifyScopes = [
     'user-read-private',

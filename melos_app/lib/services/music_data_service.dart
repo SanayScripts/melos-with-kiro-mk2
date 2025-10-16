@@ -116,7 +116,7 @@ class MusicDataService {
   Future<List<SpotifyArtist>> _fetchTopArtistsWithRetry(String accessToken, {int maxRetries = 3}) async {
     for (int attempt = 0; attempt < maxRetries; attempt++) {
       try {
-        return await _spotifyService.getTopArtists(accessToken, limit: AppConstants.maxTopArtists);
+        return await _spotifyService.getTopArtistsEnhanced(accessToken, limit: AppConstants.maxTopArtists);
       } catch (e) {
         if (attempt == maxRetries - 1) rethrow;
         
@@ -131,7 +131,7 @@ class MusicDataService {
   Future<List<SpotifyTrack>> _fetchRecentTracksWithRetry(String accessToken, {int maxRetries = 3}) async {
     for (int attempt = 0; attempt < maxRetries; attempt++) {
       try {
-        return await _spotifyService.getRecentTracks(accessToken, limit: AppConstants.maxRecentTracks);
+        return await _spotifyService.getRecentTracksEnhanced(accessToken, limit: AppConstants.maxRecentTracks);
       } catch (e) {
         if (attempt == maxRetries - 1) rethrow;
         
